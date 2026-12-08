@@ -166,13 +166,16 @@
 
   // ---------- airfield presets ----------
   // To add an airfield: give each runway as [heading, reciprocal heading] in degrees magnetic.
+  // Listed alphabetically; the dropdown follows this order.
   const PRESETS = {
-    goodwood: {name: 'Goodwood (EGHR)', runways: [[140, 320], [60, 240], [100, 280]],
-      note: 'Headings set from runway numbers (14/32, 06/24, 10/28). 14L/32R relief runway shares the 14/32 heading. Runway availability varies by NOTAM and event closures.'},
     deanland: {name: 'Deanland (EGKL)', runways: [[60, 240]],
       note: 'Heading set from runway numbers (060/240), main 06/24 runway. Published sources vary by a few degrees.'},
+    goodwood: {name: 'Goodwood (EGHR)', runways: [[140, 320], [60, 240], [100, 280]],
+      note: 'Headings set from runway numbers (14/32, 06/24, 10/28). 14L/32R relief runway shares the 14/32 heading. Runway availability varies by NOTAM and event closures.'},
     popham: {name: 'Popham (EGHP)', runways: [[30, 210], [80, 260]],
-      note: 'Headings set from runway numbers (030/210, 080/260). Published sources vary by up to ~10°, so check the airfield guide before relying on borderline figures.'}
+      note: 'Headings set from runway numbers (030/210, 080/260). Published sources vary by up to ~10°, so check the airfield guide before relying on borderline figures.'},
+    thruxton: {name: 'Thruxton (EGHO)', runways: [[70, 250], [120, 300]],
+      note: 'Headings set from runway numbers (07/25 asphalt, 12/30 grass). Published sources vary by a few degrees. PPR; closed on motor racing days (NOTAM).'}
   };
 
   // ---------- helpers ----------
@@ -222,54 +225,11 @@
     text(g, x, y, s, {fill: color, 'font-weight': 700, 'font-size': 13});
   }
 
-  // ---------- wind barb (NH convention: feathers on clockwise side of staff) ----------
-  function barbParts(spd){
-    let r = Math.round(spd / 5) * 5;
-    const p = Math.floor(r / 50); r -= p * 50;
-    const f = Math.floor(r / 10); r -= f * 10;
-    const h = r >= 5 ? 1 : 0;
-    return {p, f, h};
-  }
-  function drawBarb(g, bearing, rot, r0, r1, spd, color){
-    if (spd < 3){ // calm
-      const [cx, cy] = P(bearing, (r0 + r1) / 2, rot);
-      el('circle', {cx, cy, r: 8, fill:'none', stroke: color, 'stroke-width': 2.5}, g);
-      el('circle', {cx, cy, r: 13, fill:'none', stroke: color, 'stroke-width': 2}, g);
-      return;
-    }
-    const [x0, y0] = P(bearing, r0, rot), [x1, y1] = P(bearing, r1, rot);
-    el('circle', {cx: x0, cy: y0, r: 4, fill: color}, g);
-    el('line', {x1: x0, y1: y0, x2: x1, y2: y1, stroke: color, 'stroke-width': 2.5, 'stroke-linecap':'round'}, g);
-    const {p, f, h} = barbParts(spd);
-    const L = 20, step = 8;
-    const out = [Math.sin(rad(bearing - rot)), -Math.cos(rad(bearing - rot))];        // along staff, outward
-    const side = [Math.sin(rad(bearing + 90 - rot)), -Math.cos(rad(bearing + 90 - rot))]; // clockwise side
-    let d = r1;
-    const at = dist => P(bearing, dist, rot);
-    for (let i = 0; i < p; i++){
-      const [ax, ay] = at(d), [bx, by] = at(d - step * 1.4);
-      const tx = ax + side[0] * L, ty = ay + side[1] * L;
-      el('polygon', {points: `${ax},${ay} ${tx},${ty} ${bx},${by}`, fill: color}, g);
-      d -= step * 1.8;
-    }
-    for (let i = 0; i < f; i++){
-      const [ax, ay] = at(d);
-      el('line', {x1: ax, y1: ay, x2: ax + side[0]*L + out[0]*L*0.5, y2: ay + side[1]*L + out[1]*L*0.5,
-        stroke: color, 'stroke-width': 2.5, 'stroke-linecap':'round'}, g);
-      d -= step;
-    }
-    if (h){
-      if (p === 0 && f === 0) d -= step; // lone half barb sits in from the end
-      const [ax, ay] = at(d);
-      el('line', {x1: ax, y1: ay, x2: ax + side[0]*L*0.5 + out[0]*L*0.25, y2: ay + side[1]*L*0.5 + out[1]*L*0.25,
-        stroke: color, 'stroke-width': 2.5, 'stroke-linecap':'round'}, g);
-    }
-  }
-
   // ---------- components ----------
   function comps(rwy, wdir, spd){
     const rel = norm180(wdir - rwy);
-    return {rel, head: +(spd * Math.cos(rad(rel))).toFixed(6), cross: +(spd * Math.sin(rad(rel))).toFixed(6)}; // toFixed strips float noise so 12.5 rounds to 13 // cross > 0 = from right
+    // toFixed strips float noise so 12.5 rounds to 13; cross > 0 = from right
+    return {rel, head: +(spd * Math.cos(rad(rel))).toFixed(6), cross: +(spd * Math.sin(rad(rel))).toFixed(6)};
   }
   function clockFactor(absAngle){
     const a = Math.min(absAngle, 180 - absAngle) ; // angle to runway axis
