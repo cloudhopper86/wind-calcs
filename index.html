@@ -56,6 +56,24 @@
   .legend{display:flex;flex-wrap:wrap;gap:12px;font-size:.8rem;color:var(--muted);margin-top:8px}
   .legend i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:5px;vertical-align:middle}
   .note{font-size:.78rem;color:var(--muted);margin-top:10px;line-height:1.4}
+  .right{min-width:0}
+  .tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+  .tabs button{padding:9px 14px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font-size:.92rem;font-weight:600;cursor:pointer}
+  .tabs button.on{background:var(--wind);border-color:var(--wind);color:#fff}
+  .hide{display:none!important}
+  .nctrl{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px 14px;margin-bottom:12px}
+  .nctrl label{display:block;font-size:.8rem;font-weight:600;margin-bottom:4px}
+  .chk{display:flex;align-items:center;gap:6px;font-size:.85rem;font-weight:400!important}
+  .nsum{font-weight:600;margin:4px 0 10px}
+  .ngrid{display:grid;grid-template-columns:1fr;gap:16px}
+  .nmapw{max-width:480px;width:100%;margin:0 auto}
+  .tscroll{overflow-x:auto}
+  #nearT td,#nearT th{white-space:nowrap}
+  #nearT td.nm{white-space:normal;min-width:150px}
+  #nearT tr.hl td{background:rgba(31,111,235,.14)}
+  .tag{display:inline-block;font-size:.68rem;padding:1px 5px;border-radius:4px;border:1px solid var(--line);color:var(--muted);margin-left:4px;vertical-align:middle}
+  .tag.mil{border-color:var(--warn);color:var(--warn)}
+  .go{padding:4px 8px;font-size:.78rem}
   .xw{color:var(--xw)} .hw{color:var(--hw)} .tw{color:var(--tw)} .wd{color:var(--wind)}
 </style>
 </head>
@@ -114,7 +132,12 @@
   </div>
 
   <!-- Diagram + results -->
-  <div class="main">
+  <div class="right">
+  <div class="tabs" id="tabs">
+    <button data-t="rwy" class="on">Runway wind</button>
+    <button data-t="near">Into-wind near Popham</button>
+  </div>
+  <div class="main" id="viewRwy">
     <div class="panel">
       <h2>Runway &amp; wind</h2>
       <svg id="dia" viewBox="-255 -265 510 515" role="img" aria-label="Runway and wind diagram"></svg>
@@ -155,14 +178,56 @@
       </div>
     </div>
   </div>
+
+  <!-- Nearby into-wind runways -->
+  <div id="viewNear" class="hide">
+    <div class="panel" style="margin-bottom:16px">
+      <h2>Search from Popham (EGHP)</h2>
+      <div class="nctrl">
+        <div><label for="nRad">Distance from Popham</label>
+          <select id="nRad"><option>10</option><option>20</option><option>30</option><option selected>50</option><option>75</option><option>100</option><option>150</option></select></div>
+        <div><label for="nTol">Runway within</label>
+          <select id="nTol"><option value="5">±5° of wind</option><option value="10" selected>±10° of wind</option><option value="15">±15° of wind</option><option value="20">±20° of wind</option><option value="30">±30° of wind</option></select></div>
+        <div><label for="nSurf">Surface</label>
+          <select id="nSurf"><option value="">Any</option><option value="G">Grass</option><option value="H">Hard</option></select></div>
+        <div><label for="nSort">Sort by</label>
+          <select id="nSort"><option value="d">Distance</option><option value="a">Best alignment</option><option value="h">Most headwind</option></select></div>
+        <div><label>Include</label>
+          <label class="chk"><input type="checkbox" id="nStrip" checked> Strips with no ICAO code</label>
+          <label class="chk"><input type="checkbox" id="nMil"> Military airfields</label>
+          <label class="chk"><input type="checkbox" id="nAbr" checked> Outside UK (France, CI)</label></div>
+      </div>
+      <div class="nsum" id="nSum"></div>
+      <div class="ngrid">
+        <div class="nmapw">
+          <svg id="nMap" viewBox="-230 -230 460 460" role="img" aria-label="Map of matching airfields around Popham"></svg>
+          <div class="legend">
+            <span><i style="background:var(--ok)"></i>Within limits</span>
+            <span><i style="background:var(--warn)"></i>Within 20% of limit</span>
+            <span><i style="background:var(--bad)"></i>Over limit</span>
+            <span>Distance rings in nm, bearings true</span>
+          </div>
+        </div>
+        <div class="tscroll"><table id="nearT"></table></div>
+      </div>
+      <p class="note">Uses the wind direction, speed, gust and limits from the Inputs panel. A runway counts as into wind when its heading is within the selected tolerance of the wind direction. Headwind and crosswind use the runway's published true heading where the data has one, otherwise the runway number × 10 (marked ≈), so allow a few degrees either way.</p>
+      <p class="note">Airfield data: <a href="https://ourairports.com/" target="_blank" rel="noopener">OurAirports</a> (community-maintained, snapshot 13 Dec 2026). It includes private strips, PPR and military fields and can be out of date: runways may be closed, renamed or unusable. Always confirm with the UK AIP, a current flight guide or the airfield before planning a visit.</p>
+    </div>
+  </div>
+  </div>
 </div>
 
+<script>
+// Airfields within 150 nm of Popham. Generated by tools/make_airfields.py from OurAirports data (13 Dec 2026).
+// Row: [name, ICAO or '', lat, lon, country, size 1-3, military 0/1, runways[[le ident, le hdg, he ident, he hdg, length m, surface G/H/U, heading from number 0/1]]]
+const AIRFIELDS = [["Abbeville-Buigny Baie de Somme Airfield","LFOI",50.1435,1.8319,"FR",2,0,[["02",22,"20",202,1250,"H",0],["02L",24,"20R",204,899,"G",0],["13",134,"31",314,573,"G",0]]],["Aberporth Airport","EGFA",52.1153,-4.5569,"GB",1,0,[["08",72,"26",252,924,"H",0]]],["Alderney Airport","EGJA",49.7061,-2.2147,"GG",2,0,[["03",27,"21",207,497,"G",0],["08",80,"26",260,877,"H",0],["13",133,"31",313,733,"G",0]]],["Andrewsfield Aerodrome","EGSL",51.895,0.4492,"GB",1,0,[["09",90,"27",270,0,"U",1],["09L",87,"27R",267,799,"G",0],["09R",87,"27L",267,799,"G",0]]],["Ashcroft Airfield","EGCR",53.1645,-2.5722,"GB",1,0,[["09",90,"27",270,520,"G",1],["12",120,"30",300,600,"G",1],["13",130,"31",310,650,"G",1],["17",170,"35",350,350,"G",1]]],["Audley End Airfield","",52.007,0.2241,"GB",1,0,[["18",180,"36",360,700,"G",1]]],["Aérodrome de Flers Saint-Paul","LFOG",48.75,-0.5939,"FR",1,0,[["05",50,"23",230,721,"H",1]]],["Aérodrome de Vauville","LFAU",49.6228,-1.8307,"FR",1,0,[["15",150,"33",330,565,"G",1]]],["Badminton Airfield","",51.5484,-2.3032,"GB",1,0,[["07",70,"25",250,1300,"G",1]]],["Baxterley Aerodrome","",52.5688,-1.6143,"GB",1,0,[["07",70,"25",250,450,"G",1]]],["Beccles Airfield","EGSM",52.4353,1.6183,"GB",1,0,[["09",93,"27",273,966,"G",0]]],["Bedford Aerodrome","EGBF",52.2307,-0.4638,"GB",1,0,[["08",82,"26",262,1095,"H",0],["11",110,"29",290,850,"G",1]]],["Bembridge Airport","EGHJ",50.6781,-1.1094,"GB",1,0,[["12",120,"30",300,827,"H",1]]],["Berck-sur-Mer Airfield","LFAM",50.4231,1.5919,"FR",1,0,[["06",57,"24",237,914,"G",0]]],["Bernay-Saint-Martin Airfield","LFPD",49.1024,0.5659,"FR",1,0,[["10",100,"28",280,1200,"G",1]]],["Birmingham Airport","EGBB",52.4539,-1.748,"GB",3,0,[["15",148,"33",328,3052,"H",0]]],["Blackbushe Airport","EGLK",51.3239,-0.8475,"GB",2,0,[["07",72,"25",252,1335,"H",0]]],["Bodmin Airfield","EGLA",50.4997,-4.6658,"GB",1,0,[["03",30,"21",210,480,"G",1],["13",132,"31",312,610,"G",0]]],["Bognor Regis Lec Airfield","EGKC",50.8024,-0.6578,"GB",1,0,[["02",20,"20",200,608,"H",1]]],["Bolleville Airfield","",49.6006,0.5525,"FR",1,0,[["07",70,"25",250,330,"G",1]]],["Boston Aerodrome","",52.9746,-0.0718,"GB",1,0,[["09",90,"27",270,620,"G",1]]],["Boulogne-sur-Mer - Alprech Aerodrome","",50.6951,1.5687,"FR",1,0,[["10",100,"28",280,550,"G",1]]],["Bournemouth Airport","EGHH",50.7805,-1.8396,"GB",2,0,[["08",75,"26",255,2272,"H",0]]],["Bowerswaine Farm Airfield","",50.8899,-1.9858,"GB",1,0,[["09",90,"27",270,317,"G",1]]],["Branscombe Airfield","",50.6978,-3.1557,"GB",1,0,[["10",100,"28",280,600,"G",1]]],["Brent Tor Glider Field","",50.5925,-4.1453,"GB",1,0,[["11",110,"29",290,1100,"G",1]]],["Brighton City Airport","EGKA",50.8356,-0.2972,"GB",2,0,[["02",22,"20",202,1036,"H",0],["06",64,"24",244,799,"G",0],["13",125,"31",305,408,"G",0]]],["Brimpton Airfield","EGLP",51.3835,-1.1721,"GB",1,0,[["06",60,"24",240,620,"G",1]]],["Bristol Airport","EGGD",51.3823,-2.7165,"GB",3,0,[["09",87,"27",267,2011,"H",0]]],["Brooklands Aerodrome","EGLB",51.3486,-0.4703,"GB",1,0,[["01",10,"19",190,420,"H",0]]],["Bruntingthorpe Aerodrome","",52.493,-1.1251,"GB",1,0,[["06",58,"24",238,3000,"H",0],["06R",60,"24L",240,900,"G",0]]],["Bucknall Airfield","",53.2,-0.2532,"GB",1,0,[["07",70,"25",250,300,"G",1],["16",160,"34",340,300,"G",1]]],["Burnham Airstrip","",52.938,0.7726,"GB",1,0,[["09",90,"27",270,560,"G",0]]],["Caen Carpiquet airport","LFRK",49.1768,-0.4549,"FR",2,0,[["12",124,"30",304,1900,"H",0],["12L",125,"30R",305,800,"G",0]]],["Calais Marck Airport","LFAC",50.9621,1.9548,"FR",2,0,[["06",61,"24",241,1535,"H",0]]],["Cambridge City Airport","EGSC",52.205,0.175,"GB",2,0,[["05",50,"23",230,1964,"H",0]]],["Cardiff International Airport","EGFF",51.3967,-3.3433,"GB",3,0,[["12",117,"30",297,2354,"H",0]]],["Chalgrove Airfield","EGLJ",51.6761,-1.0808,"GB",1,0,[["06",59,"24",239,1289,"H",0],["13",124,"31",304,1801,"H",0],["18",178,"36",358,1270,"H",0]]],["Cherbourg Manche airport","LFRC",49.6501,-1.4703,"FR",2,0,[["10",101,"28",281,2440,"H",0]]],["Clacton Airfield","EGSQ",51.785,1.13,"GB",1,0,[["18",181,"36",1,598,"G",0]]],["Clench Common Airfield","",51.3902,-1.7334,"GB",1,0,[["08",80,"26",260,443,"G",1],["15",150,"33",330,396,"G",1]]],["Coal Aston Airfield","EGCA",53.3048,-1.4289,"GB",1,0,[["11",110,"29",290,660,"G",0]]],["Colemore Farm Airfield","",51.0609,-1.0107,"GB",1,0,[["02",20,"20",200,428,"G",1]]],["Compton Abbas Aerodrome","EGHA",50.9672,-2.1536,"GB",1,0,[["08",79,"26",259,799,"G",0]]],["Cornwall Airport Newquay","EGHQ",50.4406,-4.9954,"GB",2,0,[["12",122,"30",302,2744,"H",0]]],["Cotswold Airport","EGBP",51.6685,-2.0566,"GB",1,0,[["08",80,"26",260,2009,"H",0],["08L",86,"26R",266,450,"G",0]]],["Cottage Farm Airstrip","",52.6696,-1.5235,"GB",1,0,[["06",60,"24",240,0,"G",1]]],["Courseulles-sur-Mer Ultralight Airfield","",49.3141,-0.454,"FR",1,0,[["06",60,"24",240,200,"G",1],["09",90,"27",270,360,"G",1]]],["Cranfield Airport","EGTC",52.0722,-0.6167,"GB",2,0,[["03",32,"21",212,1799,"H",0]]],["Croft Airstrip","",53.1231,0.2523,"GB",1,0,[["06",60,"24",240,478,"G",0]]],["Dairy House Farm Airfield","",53.1065,-2.5037,"GB",1,0,[["12",120,"30",300,530,"G",1]]],["Darley Moor Airfield","",52.9693,-1.7487,"GB",1,0,[["02",20,"20",200,650,"G",1]]],["Darlton Gliding Club","",53.2446,-0.8592,"GB",1,0,[["05",50,"23",230,0,"G",1]]],["Deanland Lewes Airfield","EGKL",50.8811,0.1543,"GB",1,0,[["06",60,"24",240,457,"G",1]]],["Deauville Normandie airport","LFRG",49.3652,0.1545,"FR",2,0,[["12",117,"30",297,2550,"H",0]]],["Denham Aerodrome","EGLD",51.5883,-0.5131,"GB",1,0,[["06",59,"24",239,775,"H",0],["12",118,"30",298,546,"G",0]]],["Deptford 'Farm' Airstrip","",51.1625,-1.9764,"GB",1,0,[["02",20,"20",200,0,"G",1]]],["Derby Airfield","EGBD",52.8597,-1.6175,"GB",1,0,[["05",52,"23",232,547,"G",0],["10",101,"28",281,453,"G",0],["17",176,"35",356,594,"G",0]]],["Dieppe-Saint-Aubin Airport","LFAB",49.8847,1.081,"FR",1,0,[["13",130,"31",310,820,"U",1],["13L",130,"31R",310,650,"G",1]]],["Dragey Airfield","",48.7053,-1.4939,"FR",1,0,[["04",40,"22",220,300,"G",1]]],["Draycot Farm Aerodrome","",51.4934,-1.7438,"GB",1,0,[["18",180,"36",360,700,"G",1]]],["Dunkerque-Les Moëres Airfield","LFAK",51.0396,2.5491,"FR",1,0,[["07",70,"25",250,0,"U",1]]],["Dunkeswell Airfield","EGTU",50.861,-3.2339,"GB",1,0,[["04",44,"22",224,968,"H",0],["17",170,"35",350,963,"H",0]]],["Dunsfold Aerodrome","EGTD",51.1172,-0.5358,"GB",1,0,[["07",70,"25",250,1880,"H",1]]],["Duxford Aerodrome","EGSU",52.0908,0.1319,"GB",1,0,[["06",60,"24",240,1448,"H",0],["06L",59,"24R",239,880,"G",0]]],["Eaglescott Airfield","EGHU",50.9287,-3.9884,"GB",1,0,[["08",80,"26",260,600,"G",1]]],["Earls Colne Airfield","EGSR",51.9144,0.6825,"GB",1,0,[["06L",61,"24R",241,939,"G",0],["06R",61,"24L",241,778,"H",0]]],["East Kirkby Airfield","",53.1376,0.0021,"GB",1,0,[["06",60,"24",240,590,"G",0],["08",80,"26",260,600,"G",0]]],["East Midlands Airport","EGNX",52.8311,-1.3281,"GB",3,0,[["09",88,"27",268,2894,"H",0]]],["Edington Private Airstrip","",51.2678,-2.1019,"GB",1,0,[["01",10,"19",190,640,"G",0],["09",85,"27",270,366,"G",1]]],["Egerton Airfield","",51.1883,0.6848,"GB",1,0,[["06",60,"24",240,340,"G",1]]],["Eggesford Airfield","",50.8668,-3.8631,"GB",1,0,[["11",110,"29",290,630,"G",1]]],["Elmsett Airfield","EGST",52.0755,0.9777,"GB",1,0,[["05",49,"23",229,890,"G",0]]],["Elstree Airfield","EGTR",51.6558,-0.3258,"GB",1,0,[["08",80,"26",260,651,"H",0]]],["Enstone Aerodrome","EGTN",51.9282,-1.4285,"GB",1,0,[["08L",80,"26R",260,800,"G",1],["08R",80,"26L",260,1100,"H",1]]],["Eu Mers-Le Tréport Airfield","LFAE",50.0682,1.4247,"FR",1,0,[["05",50,"23",230,900,"H",1]]],["Exeter International Airport","EGTE",50.7343,-3.414,"GB",2,0,[["08",76,"26",256,2076,"H",0]]],["Fairoaks Airport","EGTF",51.3481,-0.5589,"GB",1,0,[["06",59,"24",239,813,"H",0]]],["Falaise-Mont d'Eraines Airfield","LFAS",48.9272,-0.1447,"FR",1,0,[["06",60,"24",240,850,"U",1]]],["Farnborough Airport","EGLF",51.2758,-0.7763,"GB",2,0,[["06",62,"24",242,2440,"H",0]]],["Farthing Corner / Stoneacre Farm Airfield","EGMF",51.3328,0.6011,"GB",1,0,[["06",60,"24",240,380,"G",1]]],["Farway Common Airfield","",50.7358,-3.1792,"GB",1,0,[["10",100,"28",280,550,"G",1],["18",180,"36",360,550,"G",1]]],["Fen End Farm Airstrip","",52.3138,0.1229,"GB",1,0,[["14",144,"32",324,600,"G",0]]],["Fenland Airfield","EGCL",52.7392,-0.0297,"GB",1,0,[["08",80,"26",260,670,"G",1],["18",183,"36",3,600,"G",0]]],["Finmere Aerodrome","",51.9853,-1.0564,"GB",1,0,[["10L",100,"28R",280,600,"U",1],["10R",100,"28L",280,701,"U",1]]],["Fowlmere Airfield","EGMA",52.0775,0.0617,"GB",1,0,[["07",65,"25",245,704,"G",0]]],["Frévent ULM","",50.2781,2.3026,"FR",1,0,[["03",30,"21",210,300,"G",1]]],["Gloucestershire Airport","EGBJ",51.8942,-2.1672,"GB",2,0,[["04",35,"22",215,983,"H",0],["09",85,"27",265,1431,"H",0]]],["Goodwood Aerodrome","EGHR",50.8598,-0.7601,"GB",1,0,[["06",60,"24",240,855,"G",1],["10",100,"28",280,700,"G",1],["14",140,"32",320,1262,"G",1]]],["Granville Airport","LFRF",48.8831,-1.5642,"FR",2,0,[["06",65,"24",245,960,"H",0]]],["Great Massingham Airfield","",52.7818,0.6796,"GB",1,0,[["04",40,"22",220,900,"H",0],["10",100,"28",280,450,"H",0],["14",140,"32",320,400,"H",0]]],["Green Lane Farm Airstrip","",52.7121,1.2476,"GB",1,0,[["11",110,"29",290,670,"G",1]]],["Greenlease Farm Airstrip","",50.7484,-0.7694,"GB",1,0,[["07",70,"25",250,550,"G",1]]],["Guernsey Airport","EGJB",49.435,-2.602,"GG",2,0,[["09",88,"27",268,1583,"H",0]]],["Hanley Farm Airstrip","",52.299,-2.4695,"GB",1,0,[["05",50,"23",230,600,"G",1]]],["Haverfordwest Airport","EGFE",51.8331,-4.9611,"GB",2,0,[["03",30,"21",210,1524,"H",0],["09",88,"27",268,1040,"H",0]]],["Havre-Saint-Romain-de-Colbosc Airfield","LFOY",49.5447,0.3604,"FR",1,0,[["01",10,"19",190,890,"U",1],["06",60,"24",240,840,"U",1]]],["Hawarden Airport","EGNR",53.1781,-2.9778,"GB",2,0,[["04",41,"22",221,2093,"H",0]]],["Headcorn Aerodrome","EGKH",51.1569,0.6417,"GB",1,0,[["03",30,"21",210,0,"G",1],["10",107,"28",287,1250,"G",0]]],["Henstridge Airfield","EGHS",50.985,-2.3572,"GB",1,0,[["06",62,"24",242,725,"H",0]]],["Heywood Farm Airstrip","",51.004,-3.2408,"GB",1,0,[["18",180,"28",280,830,"G",1]]],["High Easter Airfield","",51.8062,0.3411,"GB",1,0,[["08",80,"26",260,450,"G",1]]],["Hinderclay Meadows Airfield","",52.3445,0.9759,"GB",1,0,[["04",40,"22",220,800,"G",1]]],["Hinton-in-the-Hedges Airfield","",52.0287,-1.2072,"GB",1,0,[["06",60,"24",240,700,"H",1],["09",90,"27",270,0,"G",1]]],["Holmbeck Farm Airfield","",51.9103,-0.7296,"GB",1,0,[["11",110,"29",290,500,"G",1]]],["Humberside Airport","EGNJ",53.5762,-0.3495,"GB",2,0,[["02",22,"20",202,2200,"H",0],["08",82,"26",262,990,"H",0]]],["Hunsdon Airfield","",51.8078,0.0696,"GB",1,0,[["08",80,"26",260,0,"G",1],["14",140,"32",320,0,"G",1]]],["Isle of Wight/Sandown Airport","EGHN",50.6531,-1.1822,"GB",1,0,[["05",50,"23",230,884,"G",1]]],["Jersey Airport","EGJJ",49.2079,-2.1955,"JE",2,0,[["08",83,"26",263,1705,"H",0]]],["Keyston Airfield","",52.3674,-0.4782,"GB",1,0,[["02",20,"20",200,217,"G",1]]],["Kittyhawk Aerodrome","",50.8693,0.1166,"GB",1,0,[["10",100,"28",280,510,"G",1],["16L",160,"34R",340,845,"G",1],["16R",160,"34L",340,568,"G",1]]],["Koksijde Air Base","EBFN",51.0903,2.6528,"BE",2,0,[["02",20,"20",200,799,"H",1],["11",108,"29",288,2678,"H",0]]],["La Boissière Airfield","",49.1248,0.1428,"FR",1,0,[["04",40,"22",220,900,"G",1]]],["Lammerville Airfield","",49.8056,0.9733,"FR",1,0,[["18",180,"36",360,500,"G",1]]],["Langar Airfield","",52.8959,-0.901,"GB",1,0,[["01",10,"19",190,914,"H",1],["07",70,"25",250,610,"H",1]]],["Langmoor Farm Airstrip","",52.7753,0.8592,"GB",1,0,[["06",60,"24",240,315,"G",1]]],["Lasham Airfield","EGHL",51.1874,-1.0317,"GB",2,0,[["09",86,"27",266,1797,"H",0]]],["Le Havre-Octeville Airport","LFOH",49.534,0.0884,"FR",2,0,[["04",44,"22",224,2300,"H",0]]],["Le Mont Dolé Airfield","",49.8936,1.5792,"FR",1,0,[["09",90,"27",270,350,"G",1]]],["Le Touquet-Côte d'Opale Airport","LFAT",50.5183,1.6217,"FR",2,0,[["13",133,"31",313,1850,"H",0]]],["Ledbury Airfield","",52.0019,-2.4742,"GB",1,0,[["01",10,"19",190,611,"H",1]]],["Leicester Airport","EGBG",52.6066,-1.0302,"GB",1,0,[["04",38,"22",218,490,"H",0],["06",55,"24",235,335,"G",0],["10",96,"28",276,940,"H",0],["15",149,"33",329,495,"H",0],["16",151,"34",331,418,"G",0]]],["Lessay Airfield","LFOM",49.2023,-1.508,"FR",1,0,[["06",60,"24",240,1250,"G",1]]],["Little Gransden Airfield","EGMJ",52.166,-0.1492,"GB",1,0,[["10",100,"28",280,570,"G",1]]],["Liverpool John Lennon Airport","EGGP",53.3349,-2.8496,"GB",3,0,[["09",86,"27",266,2285,"H",0]]],["Llanbedr Airfield","EGFD",52.8117,-4.1236,"GB",1,0,[["05",47,"23",227,1319,"H",0],["15",150,"33",330,1282,"H",0],["17",170,"35",350,2286,"H",0]]],["London Biggin Hill Airport","EGKB",51.3308,0.0325,"GB",2,0,[["03",25,"21",205,1806,"H",0]]],["London City Airport","EGLC",51.5053,0.0553,"GB",2,0,[["09",93,"27",273,1508,"H",0]]],["London Gatwick Airport","EGKK",51.1487,-0.1857,"GB",3,0,[["08L",78,"26R",258,2561,"H",0],["08R",78,"26L",258,3317,"H",0]]],["London Gliding Club","",51.8685,-0.5452,"GB",1,0,[["04",40,"22",220,900,"G",0]]],["London Heathrow Airport","EGLL",51.4707,-0.4599,"GB",3,0,[["09L",90,"27R",270,3901,"H",0],["09R",90,"27L",270,3658,"H",0]]],["London Luton Airport","EGGW",51.8747,-0.3683,"GB",3,0,[["07",74,"25",254,2162,"H",0]]],["London Oxford Airport","EGTK",51.8369,-1.32,"GB",2,0,[["01",11,"19",191,1526,"H",0]]],["London Southend Airport","EGMC",51.5706,0.6936,"GB",2,0,[["05",54,"23",234,1856,"H",0]]],["London Stansted Airport","EGSS",51.885,0.235,"GB",3,0,[["04",44,"22",224,3049,"H",0]]],["Long Acres Farm","",52.1298,-0.3109,"GB",1,0,[["09",90,"27",270,573,"G",1],["17",170,"35",350,0,"G",1]]],["Lower Manor Farm Airstrip","",50.6274,-2.5185,"GB",1,0,[["07",70,"25",250,0,"G",1]]],["Lower Upham Airfield","",50.9725,-1.2485,"GB",1,0,[["04",40,"22",220,648,"G",1]]],["Lower Upham Farm Aerodrome","",51.4967,-1.7127,"GB",1,0,[["09",90,"27",270,400,"G",1],["18",180,"36",360,600,"G",1]]],["Lydd London Ashford Airport","EGMD",50.9562,0.9391,"GB",2,0,[["03",33,"21",213,1505,"H",0]]],["MOD St Athan","EGSY",51.4052,-3.4333,"GB",2,1,[["07",73,"25",253,1828,"H",0]]],["Manchester Airport","EGCC",53.3494,-2.2795,"GB",3,0,[["05L",51,"23R",231,3048,"H",0],["05R",51,"23L",231,3050,"H",0]]],["Manchester Barton Aerodrome","EGCB",53.4717,-2.3897,"GB",1,0,[["02",14,"20",195,533,"G",0],["08L",83,"26R",263,641,"G",0],["08R",83,"26L",263,625,"G",0],["14",134,"32",314,398,"G",0]]],["Marshland Airfield","EGSI",52.6436,0.295,"GB",1,0,[["03",30,"21",210,800,"G",1]]],["Middle Pymore Farm Airstrip (Private)","",50.7513,-2.7595,"GB",1,0,[["14",140,"32",320,0,"G",1]]],["Middle Wallop Airfield","EGVP",51.1439,-1.5689,"GB",1,0,[["08",80,"26",260,1096,"G",1],["17",170,"35",350,1181,"G",1]]],["Middlezoy Aerodrome","",51.1031,-2.904,"GB",1,0,[["08",80,"26",260,585,"G",1]]],["MoD Boscombe Down","EGDM",51.1522,-1.7474,"GB",2,1,[["05",50,"23",230,3212,"H",0]]],["Monewden Airstrip","",52.1681,1.2603,"GB",1,0,[["04",40,"22",220,800,"G",0],["13",130,"31",310,379,"G",0]]],["Napps Field Airstrip","",51.6562,0.4207,"GB",1,0,[["08",80,"26",260,600,"G",1]]],["Netheravon Airfield","EGDN",51.2472,-1.7543,"GB",1,0,[["04",40,"22",220,639,"G",1],["11",110,"29",290,1090,"G",1]]],["Netherthorpe Airfield","EGNF",53.3172,-1.1956,"GB",1,0,[["06",56,"24",236,563,"G",0],["18",178,"36",358,382,"G",0]]],["Newton Peveril Airfield","",50.795,-2.0967,"GB",1,0,[["08",80,"26",260,461,"G",1]]],["North Coates Airfield","EGYO",53.4978,0.062,"GB",1,0,[["05",50,"23",230,760,"G",1]]],["North Weald Airfield","EGSX",51.7217,0.1542,"GB",1,0,[["02",18,"20",198,1930,"H",0]]],["Northrepps Aerodrome","",52.8938,1.3211,"GB",1,0,[["04",40,"22",220,615,"G",1],["15",150,"33",330,385,"G",1]]],["Norwich Airport","EGSH",52.6758,1.2828,"GB",2,0,[["09",90,"27",270,1842,"H",0]]],["Nottingham City Airport","EGBN",52.92,-1.0792,"GB",2,0,[["03",28,"21",208,821,"H",0],["09",88,"27",268,1050,"H",0]]],["Nuthampstead Airstrip","",51.9953,0.0701,"GB",1,0,[["05",50,"23",230,720,"G",1]]],["Oaksey Park Airfield","EGTW",51.6322,-2.0147,"GB",1,0,[["04",40,"22",220,850,"G",1],["17",170,"35",350,785,"G",1]]],["Old Buckenham Airfield","EGSV",52.4975,1.0519,"GB",1,0,[["02",20,"20",200,428,"G",0],["07",65,"25",245,798,"H",0],["07L",64,"25R",244,407,"G",0]]],["Old Hay Airfield","",51.1788,0.4256,"GB",1,0,[["10",100,"28",280,980,"G",0]]],["Old Mill Farm Airstrip","",51.0262,-0.6555,"GB",1,0,[["04",40,"22",220,0,"G",1]]],["Old Park Farm Airstrip","",51.5469,-3.7173,"GB",1,0,[["12",120,"30",300,250,"G",1],["18",180,"36",360,0,"G",1]]],["Old Sarum Airfield","EGLS",51.0989,-1.7842,"GB",1,0,[["06",60,"24",240,781,"G",1]]],["Old Warden Airfield","EGTH",52.0846,-0.3201,"GB",1,0,[["02",20,"20",200,799,"G",1]]],["Omaha Beach Airfield","",49.3532,-0.8431,"FR",1,0,[["17",170,"35",350,300,"G",1]]],["Pavilly Airfield","",49.6011,0.9875,"FR",1,0,[["17",170,"35",350,250,"G",1]]],["Pear Tree Farm Airstrip","",53.2793,-2.2976,"GB",1,0,[["07",70,"25",250,0,"G",1]]],["Pembrey West Wales Airport","EGFP",51.7139,-4.3122,"GB",1,0,[["04",36,"22",216,797,"H",0]]],["Pent Farm Airstrip","",51.1091,1.0531,"GB",1,0,[["06",60,"24",240,1000,"G",1]]],["Peterborough Business Airport","EGSF",52.4681,-0.2511,"GB",1,0,[["10",94,"28",274,987,"H",0]]],["Peterborough/Sibson Airfield","EGSP",52.5571,-0.387,"GB",1,0,[["06",64,"24",244,935,"G",0],["15",143,"33",323,551,"G",0]]],["Pitsford Water Aerodrome","",52.3153,-0.8719,"GB",1,0,[["11",110,"29",290,450,"G",1]]],["Plaistows Airfield","",51.7282,-0.3802,"GB",1,0,[["12",120,"30",300,250,"G",1],["15",150,"33",330,320,"G",1]]],["Poix de Picardie Airfield","",49.7803,2.0019,"FR",1,0,[["08",80,"26",260,700,"G",1]]],["Popham Airfield","EGHP",51.1947,-1.2331,"GB",1,0,[["03",30,"21",210,900,"G",0],["08",80,"26",260,890,"G",0]]],["Priory Farm Airstrip","",52.4525,1.1309,"GB",1,0,[["01",10,"19",190,620,"G",1]]],["RAF Abingdon","EGUD",51.6906,-1.3166,"GB",1,1,[["08",80,"26",260,1067,"H",1],["18",180,"36",360,1802,"H",1]]],["RAF Barkston Heath","EGYE",52.9606,-0.5594,"GB",2,1,[["06",58,"24",238,1744,"H",0],["10",103,"28",283,1278,"H",0],["18",178,"36",358,915,"H",0]]],["RAF Benson","EGUB",51.6144,-1.096,"GB",2,1,[["01",8,"19",188,1823,"H",0]]],["RAF Brize Norton","EGVN",51.75,-1.5836,"GB",2,1,[["07",74,"25",254,3050,"H",0]]],["RAF Coningsby","EGXC",53.093,-0.166,"GB",2,1,[["07",72,"25",252,2744,"H",0]]],["RAF Cosford","EGWC",52.6405,-2.3053,"GB",2,1,[["06",58,"24",238,1186,"H",0]]],["RAF Cranwell","EGYD",53.0273,-0.4931,"GB",2,1,[["01",8,"19",188,1464,"H",0],["03",30,"21",210,1103,"G",0],["06",64,"24",240,1197,"G",1],["08",83,"26",263,2082,"H",0]]],["RAF Fairford","EGVA",51.6836,-1.7892,"GB",2,1,[["09",88,"27",268,3046,"H",0]]],["RAF Halton","EGWN",51.7907,-0.738,"GB",1,1,[["02",21,"20",201,938,"G",0],["07",72,"25",252,849,"G",0]]],["RAF Henlow","EGWE",52.0182,-0.3039,"GB",1,1,[["02",20,"20",200,959,"G",1],["09L",90,"27R",270,762,"G",1],["09R",90,"27L",270,966,"G",1],["13",130,"31",310,800,"G",1]]],["RAF Honington","EGXH",52.3426,0.7729,"GB",2,1,[["08",81,"26",261,2747,"H",0]]],["RAF Lakenheath","EGUL",52.4095,0.5612,"GB",2,1,[["05",56,"23",236,2743,"H",0]]],["RAF Marham","EGYM",52.6484,0.5507,"GB",2,1,[["01",9,"19",189,1864,"H",0],["05",55,"23",235,2783,"H",0]]],["RAF Mildenhall","EGUN",52.3619,0.4864,"GB",2,1,[["10",103,"28",283,2808,"H",0]]],["RAF Northolt","EGWU",51.553,-0.4182,"GB",2,1,[["07",70,"25",250,1690,"H",0]]],["RAF Odiham","EGVO",51.2341,-0.9428,"GB",2,1,[["09",93,"27",273,1838,"H",0]]],["RAF Shawbury","EGOS",52.7982,-2.668,"GB",2,1,[["04",45,"22",225,1379,"H",0],["18",180,"36",360,1834,"H",0]]],["RAF Syerston","EGXY",53.0228,-0.9111,"GB",1,1,[["06",63,"24",243,1810,"H",0],["15",151,"33",331,1347,"H",0]]],["RAF Waddington","EGXW",53.1662,-0.5238,"GB",2,1,[["02",22,"20",202,2939,"H",0]]],["RAF Wittering","EGXT",52.6126,-0.4765,"GB",2,1,[["07",74,"25",254,2755,"H",0]]],["RAF Wyton","EGUY",52.3571,-0.1078,"GB",1,1,[["08G",83,"26G",263,799,"G",0],["08H",83,"28H",263,416,"H",0]]],["RNAS Merryfield","EGDI",50.9643,-2.9384,"GB",1,1,[["03",30,"21",210,1294,"U",1],["09",90,"27",270,1831,"U",1],["16",160,"34",340,1161,"U",1]]],["RNAS Yeovilton","EGDY",51.0094,-2.6388,"GB",2,1,[["04",37,"22",217,1462,"H",0],["08",83,"26",263,2310,"H",0]]],["Radwell Lodge Ultralight Airstrip","",52.0053,-0.2158,"GB",1,0,[["03",30,"21",210,370,"G",1]]],["Ragley Hall Airstrip","",52.2283,-1.8439,"GB",1,0,[["00",360,"00",360,485,"G",1]]],["Ranksborough Farm Airstrip","",52.689,-0.7753,"GB",1,0,[["11",110,"29",290,1040,"G",1]]],["Redhill Aerodrome","EGKR",51.2136,-0.1386,"GB",1,0,[["06",60,"24",240,500,"H",1],["07L",70,"25R",250,683,"G",1],["07R",70,"25L",250,897,"G",1],["18",180,"36",360,851,"G",1]]],["Retford Gamston Airport","EGNE",53.2806,-0.9514,"GB",1,0,[["02",25,"20",205,1199,"H",0],["14",142,"32",322,800,"H",0]]],["Rochester Airport","EGTO",51.3519,0.5033,"GB",1,0,[["02L",23,"20R",203,827,"G",0]]],["Rouen Vallée de Seine Airport","LFOP",49.3849,1.1791,"FR",2,0,[["04",41,"22",221,1700,"H",0],["05",50,"23",230,900,"G",1]]],["Royal Marines Base Chivenor","EGDC",51.0872,-4.1503,"GB",2,0,[["10",90,"28",270,1833,"H",0]]],["Saint-Cyr-la-Campagne Airfield","",49.2531,1.0286,"FR",1,0,[["04",40,"22",220,550,"H",1]]],["Saint-Inglevert Aerodrome","LFIS",50.8826,1.7358,"FR",1,0,[["03",29,"21",209,603,"H",0]]],["Saint-Omer Wizernes Airfield","LFQN",50.7275,2.2326,"FR",1,0,[["03",30,"21",210,640,"G",1],["09",90,"27",270,597,"H",1]]],["Saint-Thibault Airfield","",49.6934,1.8112,"FR",1,0,[["07",70,"25",250,450,"G",1]]],["Saint-Valery-Vittefleur Airfield","LFOS",49.8352,0.6553,"FR",1,0,[["07",70,"25",250,900,"U",1]]],["Sandtoft Airfield","EGCF",53.5594,-0.859,"GB",1,0,[["04",40,"22",220,886,"U",1]]],["Seething Airfield","EGSJ",52.511,1.4169,"GB",1,0,[["06",61,"24",241,800,"U",0]]],["Seighford Glider Field","",52.8279,-2.2037,"GB",1,0,[["06",60,"24",240,0,"G",1]]],["Shenstone Hall Farm Airstrip","",52.6396,-1.8217,"GB",1,0,[["15",150,"33",330,0,"U",0]]],["Shipdham Airfield","EGSA",52.6294,0.9281,"GB",1,0,[["02",22,"20",202,862,"U",0]]],["Shobdon Airfield","EGBS",52.2417,-2.8811,"GB",1,0,[["08",86,"26",266,836,"H",0]]],["Skegness (Ingoldmells) Aerodrome","EGNI",53.1716,0.3294,"GB",1,0,[["03",30,"21",210,799,"G",1],["11",110,"29",290,650,"G",1]]],["Sleap Airfield","EGCV",52.8348,-2.7703,"GB",1,0,[["05",48,"23",228,799,"H",0],["18",181,"36",1,775,"H",0]]],["Solent Airport","EGHF",50.8142,-1.2033,"GB",1,0,[["05",50,"23",230,1029,"H",1]]],["South Wraxall private Airstrip","",51.3853,-2.255,"GB",1,0,[["11",110,"29",290,400,"G",1]]],["Southampton Airport","EGHI",50.9503,-1.3568,"GB",2,0,[["02",19,"20",199,1887,"H",0]]],["Spire-View Airstrip","",51.0205,-1.8605,"GB",1,0,[["01",10,"19",190,450,"G",1],["04",40,"22",220,470,"G",1]]],["Stapleford Aerodrome","EGSG",51.6525,0.1558,"GB",1,0,[["03L",37,"21R",217,1001,"G",0],["03R",37,"21L",217,1059,"G",0],["10",100,"28",280,656,"G",0]]],["Stoke Golding Airfield","",52.5801,-1.4313,"GB",1,0,[["08",80,"26",260,525,"G",1]]],["Stow Maries Great War Aerodrome","",51.6695,0.6327,"GB",1,0,[["02",20,"20",200,640,"G",0],["15",150,"33",330,550,"G",0]]],["Strubby Airfield","EGCG",53.311,0.173,"GB",1,0,[["08",80,"26",260,821,"H",1]]],["Sturgate Airfield","EGCS",53.3812,-0.6848,"GB",1,0,[["09",90,"27",270,820,"H",1],["14",140,"32",320,460,"H",1]]],["Swanborough Farm Airstrip","",50.8537,0.002,"GB",1,0,[["06",60,"24",240,650,"G",1]]],["Swansea Airport","EGFH",51.6014,-4.071,"GB",2,0,[["04",36,"22",216,1350,"H",0],["10",97,"28",277,857,"H",0]]],["Sywell Aerodrome","EGBK",52.3053,-0.7931,"GB",1,0,[["03L",26,"21R",206,1268,"H",0],["03R",26,"21L",206,671,"G",0],["05",54,"23",234,602,"G",0],["14",146,"32",326,450,"G",0]]],["Tatenhill Airfield","EGBM",52.8143,-1.7679,"GB",1,0,[["08",76,"26",256,1190,"H",0]]],["Tern Hill Airfield","EGOE",52.8728,-2.5327,"GB",1,0,[["04",43,"22",223,980,"H",0],["10",99,"28",279,948,"H",0],["17",170,"35",350,798,"U",1]]],["Thornborough Grounds Airstrip","",52.0059,-0.9354,"GB",1,0,[["04",40,"22",220,550,"G",1]]],["Thruxton Aerodrome","EGHO",51.2106,-1.6,"GB",1,0,[["07",70,"25",250,969,"H",1],["12",120,"30",300,760,"G",1]]],["Thurrock Airfield","EGMT",51.5375,0.3676,"GB",1,0,[["07L",70,"25R",250,805,"G",1]]],["Tibenham Airfield","",52.4559,1.1561,"GB",1,0,[["03",30,"21",210,1600,"H",1],["08",80,"26",260,700,"H",1],["15",150,"33",330,1250,"H",1]]],["Titsey Airstrip","",51.2756,0.0268,"GB",1,0,[["05",50,"23",230,375,"G",1]]],["Turweston Aerodrome","EGBT",52.0408,-1.0956,"GB",1,0,[["03",30,"21",210,490,"G",1],["09",87,"27",267,1256,"H",0],["09G",88,"27G",268,757,"G",0]]],["Upavon Aerodrome","EGDJ",51.2866,-1.7822,"GB",1,0,[["05",50,"23",230,0,"G",1]]],["Val-de-Reuil Ultralight Airfield","",49.2822,1.2317,"FR",1,0,[["05",50,"23",230,0,"G",1]]],["Wadswick Farm Airstrip","",51.4111,-2.2204,"GB",1,0,[["10",100,"28",280,500,"G",0]]],["Wattisham Airfield","EGUW",52.1275,0.9562,"GB",2,0,[["05",48,"23",228,2424,"H",0]]],["Wellesbourne Mountford Airfield","EGBW",52.1894,-1.6141,"GB",1,0,[["05",46,"23",226,587,"H",0],["18",176,"36",356,917,"H",0]]],["Welshpool Airport","EGCW",52.6286,-3.1533,"GB",1,0,[["04",36,"22",216,1020,"H",0]]],["Westonzoyland Airfield","",51.1068,-2.9087,"GB",1,0,[["03",30,"21",210,490,"G",1],["08",80,"26",260,510,"G",0],["15L",150,"33R",330,450,"G",1]]],["White Ox Mead Airstrip","",51.3199,-2.4009,"GB",1,0,[["96",60,"24",240,518,"G",0]]],["White Waltham Airfield","EGLM",51.5008,-0.7744,"GB",1,0,[["03",30,"21",210,1025,"G",1],["07L",70,"25R",250,1110,"G",1],["07R",65,"25L",245,788,"G",0],["11",110,"29",290,930,"G",1]]],["Wickenby Aerodrome","EGNW",53.3167,-0.3497,"GB",1,0,[["03",27,"21",207,530,"H",0],["16",152,"34",332,497,"H",0]]],["Wing Farm Airfield","",51.1634,-2.2086,"GB",1,0,[["09",90,"27",270,500,"G",1]]],["Wolverhampton Halfpenny Green Airport","EGBO",52.5175,-2.2594,"GB",1,0,[["04",37,"22",217,635,"H",0],["10",97,"28",277,800,"H",0],["16",156,"34",336,1182,"H",0]]],["Wycombe Air Park","EGTB",51.6118,-0.8083,"GB",1,0,[["06",62,"24",242,735,"H",0],["06G",62,"24G",242,610,"G",0]]],["Yatesbury Airfield","",51.4318,-1.9104,"GB",1,0,[["10",100,"28",280,400,"G",1]]],["Yeovil/Westland Aerodrome","EGHG",50.94,-2.6586,"GB",1,0,[["09",94,"27",274,1182,"G",0]]],["Yvetot Lucien Camu Airfield","LFYV",49.6383,0.7285,"FR",1,0,[["08",80,"26",260,695,"G",1]]]];
+</script>
 <script>
 (function(){
   const $ = id => document.getElementById(id);
   const NS = 'http://www.w3.org/2000/svg';
   const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-  let mode = 'north';
+  let mode = 'north', tab = 'rwy', nearHl = null;
 
   // ---------- airfield presets ----------
   // To add an airfield: give each runway as [heading, reciprocal heading] in degrees magnetic.
@@ -434,10 +499,140 @@
     $('ends').innerHTML = `<tr><th>Runway</th><th>Head / tail (kt)</th><th>Crosswind (kt)</th></tr>${rows}${foot}`;
   }
 
+  // ---------- nearby into-wind runways ----------
+  const ORIGIN = AIRFIELDS.find(a => a[1] === 'EGHP');
+  function distBrg(la1, lo1, la2, lo2){
+    const p1 = rad(la1), p2 = rad(la2), dl = rad(lo2 - lo1);
+    const d = 2 * Math.asin(Math.sqrt(Math.sin((p2 - p1) / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2)) * 3440.065;
+    const b = Math.atan2(Math.sin(dl) * Math.cos(p2), Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl)) * 180 / Math.PI;
+    return [d, norm360(b)];
+  }
+  const xwLevel = (x, lim) => !(lim > 0) ? 'ok' : x > lim ? 'bad' : x > 0.8 * lim ? 'warn' : 'ok';
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
+  let nearRows = [];
+
+  function findNear(v){
+    const radNm = +$('nRad').value, tol = +$('nTol').value, surfF = $('nSurf').value;
+    const strips = $('nStrip').checked, mil = $('nMil').checked, abroad = $('nAbr').checked;
+    const out = [];
+    AIRFIELDS.forEach(a => {
+      const [name, icao, la, lo, ctry, , isMil, rws] = a;
+      if (!icao && !strips) return;
+      if (isMil && !mil) return;
+      if (ctry !== 'GB' && !abroad) return;
+      const [d, brg] = distBrg(ORIGIN[2], ORIGIN[3], la, lo);
+      if (d > radNm + 0.05) return;
+      let best = null;
+      rws.forEach(([i1, h1, i2, h2, len, surf, approx]) => {
+        if (surfF && surf !== surfF) return;
+        [[i1, h1], [i2, h2]].forEach(([id, h]) => {
+          const off = Math.abs(norm180(v.wdir - h));
+          if (off > tol + 1e-9) return;
+          if (!best || off < best.off || (off === best.off && len > best.len)) best = {id: id || des(h), h, off, len, surf, approx};
+        });
+      });
+      if (!best) return;
+      const c = comps(best.h, v.wdir, v.spd), cg = v.gust > v.spd ? comps(best.h, v.wdir, v.gust) : null;
+      const xw = Math.round(Math.abs((cg || c).cross)), hw = Math.round((cg || c).head);
+      const xl = xwLevel(xw, v.lim), hl = xwLevel(hw, v.hlim), rk = {ok:0, warn:1, bad:2};
+      out.push({name, icao, ctry, isMil, d, brg, best, c, cg, xl, hl, lvl: rk[hl] > rk[xl] ? hl : xl});
+    });
+    const so = $('nSort').value;
+    out.sort(so === 'a' ? (x, y) => x.best.off - y.best.off || x.d - y.d
+           : so === 'h' ? (x, y) => y.c.head - x.c.head || x.d - y.d
+           : (x, y) => x.d - y.d);
+    return {out, radNm, tol};
+  }
+
+  function drawNear(v){
+    const {out, radNm, tol} = findNear(v);
+    nearRows = out;
+    const lvlCol = l => css(l === 'ok' ? '--ok' : l === 'warn' ? '--warn' : '--bad');
+    const within = out.filter(r => r.lvl !== 'bad').length, lims = [v.lim > 0 ? `${v.lim} kt crosswind` : '', v.hlim > 0 ? `${v.hlim} kt headwind` : ''].filter(Boolean).join(' / ');
+    $('nSum').innerHTML = v.spd <= 0
+      ? 'Wind is calm: every runway is usable. Set a wind speed to search.'
+      : `Wind ${fmt3(v.wdir)}° / ${Math.round(v.spd)}${v.gust > v.spd ? 'G' + Math.round(v.gust) : ''} kt: <span class="wd">${out.length}</span> airfield${out.length === 1 ? '' : 's'} within ${radNm} nm with a runway within ±${tol}°` +
+        (lims && out.length ? ` (${within} inside your ${lims} limits)` : '');
+
+    // map
+    const svg = $('nMap'); svg.innerHTML = '';
+    const R = 195, ring = css('--ring'), muted = css('--muted'), ink = css('--ink');
+    const step = radNm <= 20 ? 5 : radNm <= 50 ? 10 : radNm <= 100 ? 25 : 50;
+    for (let r = step; r <= radNm + 1e-9; r += step){
+      el('circle', {cx:0, cy:0, r: r / radNm * R, fill:'none', stroke: ring, 'stroke-width': r === radNm ? 1.5 : 0.7, 'stroke-dasharray': r === radNm ? '' : '3 4'}, svg);
+      const [rx, ry] = P(135, r / radNm * R + 8, 0);
+      text(svg, rx, ry, `${r}`, {'font-size': 10, fill: muted});
+    }
+    [['N',0],['E',90],['S',180],['W',270]].forEach(([t, b]) => { const [x, y] = P(b, R + 16, 0); text(svg, x, y, t, {'font-size': 14, 'font-weight': 700, fill: ink}); });
+    if (v.spd > 0){
+      const g = el('g', {opacity: 0.35}, svg);
+      const [x1, y1] = P(v.wdir, R + 2, 0), [x2, y2] = P(v.wdir, R * 0.55, 0);
+      arrow(g, x1, y1, x2, y2, css('--wind'), 7, 20);
+      // tolerance wedge on the wind side
+      const [a1x, a1y] = P(v.wdir - tol, R, 0), [a2x, a2y] = P(v.wdir + tol, R, 0);
+      el('path', {d: `M0,0 L${a1x},${a1y} A${R},${R} 0 0 1 ${a2x},${a2y} Z`, fill: css('--wind'), opacity: 0.07}, svg);
+    }
+    el('circle', {cx:0, cy:0, r:5, fill: ink}, svg);
+    text(svg, 0, 14, 'Popham', {'font-size': 10, 'font-weight': 700, fill: ink});
+    out.slice().reverse().forEach(r => {
+      if (r.d < 0.5) return; // Popham itself sits at the centre
+      const [x, y] = P(r.brg, r.d / radNm * R, 0);
+      const col = lvlCol(r.lvl);
+      const g = el('g', {style: 'cursor:pointer'}, svg);
+      const [hx, hy] = P(r.best.h, 9, 0);
+      el('line', {x1: x - hx, y1: y - hy, x2: x + hx, y2: y + hy, stroke: col, 'stroke-width': 5, 'stroke-linecap': 'round'}, g);
+      el('circle', {cx: x, cy: y, r: nearHl === r.name ? 6 : 3, fill: nearHl === r.name ? css('--wind') : css('--panel'), stroke: col, 'stroke-width': 1.5}, g);
+      const lab = r.icao || r.name.replace(/ (Airfield|Airstrip|Farm Strip|Farm|Aerodrome|Airport)$/i, '').slice(0, 14);
+      text(g, x + 9, y - 9, lab, {'font-size': 9.5, fill: muted, 'text-anchor': 'start'});
+      el('title', {}, g).textContent = `${r.name} · RWY ${r.best.id} · ${r.d.toFixed(0)} nm ${fmt3(r.brg)}°`;
+      g.addEventListener('click', () => { nearHl = r.name; drawNear(vals()); const row = document.querySelector(`#nearT tr[data-n="${CSS.escape(r.name)}"]`); if (row) row.scrollIntoView({block: 'nearest', behavior: 'smooth'}); });
+    });
+
+    // table
+    if (!out.length){
+      $('nearT').innerHTML = v.spd > 0 ? `<tr><td class="note">No runways within ±${tol}° of ${fmt3(v.wdir)}° inside ${radNm} nm. Try a wider tolerance or distance.</td></tr>` : '';
+      return;
+    }
+    const surfTxt = {G: 'Grass', H: 'Hard', U: '?'};
+    $('nearT').innerHTML = `<tr><th>Airfield</th><th>Dist</th><th>Brg</th><th>Runway</th><th>Off</th><th>Head / tail</th><th>Crosswind</th><th>Surface</th><th></th></tr>` +
+      out.map((r, i) => {
+        const {c, cg, best} = r;
+        const hw = c.head >= 0 ? `<span class="hw">${Math.round(c.head)} HW</span>` : `<span class="tw">${Math.round(-c.head)} TW</span>`;
+        const side = c.cross > 0.05 ? 'R' : c.cross < -0.05 ? 'L' : '';
+        const tags = (r.icao ? `<span class="tag">${r.icao}</span>` : `<span class="tag">strip</span>`) + (r.isMil ? '<span class="tag mil">mil</span>' : '') + (r.ctry !== 'GB' ? `<span class="tag">${r.ctry}</span>` : '');
+        return `<tr data-n="${esc(r.name)}" class="${nearHl === r.name ? 'hl' : ''}">
+          <td class="nm"><b>${esc(r.name)}</b>${tags}</td>
+          <td>${r.d < 0.5 ? '0' : r.d.toFixed(0)} nm</td><td>${r.d < 0.5 ? '–' : fmt3(r.brg) + '°'}</td>
+          <td><b>${esc(best.id)}</b> (${best.approx ? '≈' : ''}${fmt3(best.h)}°)</td>
+          <td>${Math.round(best.off)}°</td>
+          <td style="${r.hl !== 'ok' ? `color:${lvlCol(r.hl)};font-weight:600` : ''}">${hw}${cg ? ' / G' + Math.round(Math.abs(cg.head)) : ''}</td>
+          <td style="color:${lvlCol(r.xl)};font-weight:600">${Math.round(Math.abs(c.cross))} ${side}${cg ? ' / G' + Math.round(Math.abs(cg.cross)) : ''}</td>
+          <td>${surfTxt[best.surf]}${best.len ? ' ' + best.len + ' m' : ''}</td>
+          <td><button class="btn go" data-i="${i}">Open</button></td></tr>`;
+      }).join('');
+    $('nearT').querySelectorAll('button.go').forEach(b => b.addEventListener('click', () => {
+      const r = nearRows[+b.dataset.i];
+      const key = Object.keys(PRESETS).find(k => r.icao && PRESETS[k].name.includes(`(${r.icao})`));
+      $('ap').value = key || '';
+      $('rwy').value = r.best.h; $('rwyR').value = r.best.h;
+      setTab('rwy');
+    }));
+  }
+
+  function setTab(t){
+    tab = t;
+    document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+    $('viewRwy').classList.toggle('hide', t !== 'rwy');
+    $('viewNear').classList.toggle('hide', t !== 'near');
+    update();
+  }
+
   function update(){
     const v = vals();
     renderPreset(); drawMain(v); drawVec(v); results(v);
-    try { history.replaceState(null, '', `#rwy=${v.rwy}&wd=${v.wdir}&ws=${v.spd}&g=${v.gust}&lim=${v.lim}&hl=${v.hlim}&o=${mode}${$('ap').value ? '&ap=' + $('ap').value : ''}`); } catch(e){}
+    if (tab === 'near') drawNear(v);
+    const near = tab === 'near' ? `&tab=near&nr=${$('nRad').value}&tol=${$('nTol').value}&sf=${$('nSurf').value}&so=${$('nSort').value}&inc=${+$('nStrip').checked}${+$('nMil').checked}${+$('nAbr').checked}` : '';
+    try { history.replaceState(null, '', `#rwy=${v.rwy}&wd=${v.wdir}&ws=${v.spd}&g=${v.gust}&lim=${v.lim}&hl=${v.hlim}&o=${mode}${$('ap').value ? '&ap=' + $('ap').value : ''}${near}`); } catch(e){}
   }
 
   // ---------- wiring ----------
@@ -460,6 +655,8 @@
     if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, () => { $('shareMsg').textContent = url; });
     else $('shareMsg').textContent = url;
   });
+  document.querySelectorAll('#tabs button').forEach(b => b.addEventListener('click', () => setTab(b.dataset.t)));
+  ['nRad','nTol','nSurf','nSort','nStrip','nMil','nAbr'].forEach(id => $(id).addEventListener('change', () => { nearHl = null; update(); }));
   if (window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', update);
 
   // preset selector
@@ -486,9 +683,15 @@
     const map = {rwy:'rwy', wd:'wdir', ws:'wspd', g:'gust', lim:'lim', hl:'hlim'};
     for (const k in map) if (h.has(k)){ $(map[k]).value = h.get(k); $(map[k] + 'R').value = h.get(k); }
     if (h.get('ap') && PRESETS[h.get('ap')]) $('ap').value = h.get('ap');
+    if (h.has('nr')) $('nRad').value = h.get('nr');
+    if (h.has('tol')) $('nTol').value = h.get('tol');
+    if (h.has('sf')) $('nSurf').value = h.get('sf');
+    if (h.has('so')) $('nSort').value = h.get('so');
+    if (/^[01]{3}$/.test(h.get('inc') || '')){ const f = h.get('inc'); $('nStrip').checked = f[0] === '1'; $('nMil').checked = f[1] === '1'; $('nAbr').checked = f[2] === '1'; }
+    if (h.get('tab') === 'near') tab = 'near';
     if (h.get('o') === 'runway'){ mode = 'runway'; document.querySelectorAll('#orient button').forEach(x => x.classList.toggle('on', x.dataset.m === 'runway')); }
   } catch(e){}
-  update();
+  setTab(tab);
 })();
 </script>
 </body>

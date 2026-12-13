@@ -1,0 +1,54 @@
+# Regenerates the AIRFIELDS block in index.html: download airports.csv and runways.csv from
+# https://github.com/davidmegginson/ourairports-data into a folder, then run
+#   python3 tools/make_airfields.py <folder> > airfields.json
+# and paste the JSON over the AIRFIELDS array.
+import csv, math, re, json, sys, collections
+src=sys.argv[1]
+A={r['id']:r for r in csv.DictReader(open(src+'/airports.csv',encoding='utf-8'))}
+pop=next(a for a in A.values() if a['ident']=='EGHP')
+la0,lo0=float(pop['latitude_deg']),float(pop['longitude_deg'])
+def nm(la,lo):
+    p1,p2=math.radians(la0),math.radians(la);dl=math.radians(lo-lo0)
+    return 2*math.asin(math.sqrt(math.sin((p2-p1)/2)**2+math.cos(p1)*math.cos(p2)*math.sin(dl/2)**2))*3440.065
+R=collections.defaultdict(list)
+for r in csv.DictReader(open(src+'/runways.csv',encoding='utf-8')): R[r['airport_ref']].append(r)
+CMP={'N':360,'NE':45,'E':90,'SE':135,'S':180,'SW':225,'W':270,'NW':315,'NNE':22.5,'ENE':67.5,'ESE':112.5,'SSE':157.5,'SSW':202.5,'WSW':247.5,'WNW':292.5,'NNW':337.5}
+def hdg(ident,degT):
+    m=re.match(r'^(\d{1,2})[LRCG]?$',ident.strip().upper())
+    num = (int(m.group(1)) or 36)*10 if m and int(m.group(1))<=36 else (None if m else CMP.get(ident.strip().upper()))
+    try: t=float(degT)
+    except: t=None
+    if t is not None and num is not None and abs((t-num+180)%360-180)<=15: return round(t)%360 or 360, 0
+    if num is not None: return round(num)%360 or 360, 1
+    if t is not None: return round(t)%360 or 360, 0
+    return None, None
+def surf(s):
+    s=s.lower()
+    if re.search(r'gr|turf|g$|^g\b|grs',s): return 'G'
+    if re.search(r'asp|con|pem|pav|tarm|bit|hard',s): return 'H'
+    return 'U'
+MIL=re.compile(r'\b(RAF|AAC|RNAS|MOD|Army|Boscombe|Military|Base a[ée]rienne|BA \d)',re.I)
+out=[]
+for a in A.values():
+    if a['type'] not in ('small_airport','medium_airport','large_airport'): continue
+    try: la,lo=float(a['latitude_deg']),float(a['longitude_deg'])
+    except: continue
+    if nm(la,lo)>150.5: continue
+    rws=[]
+    for r in R[a['id']]:
+        if r['closed']=='1': continue
+        h1,ap1=hdg(r['le_ident'],r['le_heading_degT']); h2,ap2=hdg(r['he_ident'],r['he_heading_degT'])
+        if h1 is None and h2 is None: continue
+        if h1 is None: h1,ap1=(h2+180)%360 or 360,ap2
+        if h2 is None: h2,ap2=(h1+180)%360 or 360,ap1
+        try: L=round(float(r['length_ft'])*0.3048)
+        except: L=0
+        rws.append([r['le_ident'] or '', h1, r['he_ident'] or '', h2, L, surf(r['surface']), ap1 or ap2])
+    if not rws: continue
+    code=a['icao_code'] or a['gps_code'] or a['ident']
+    icao=bool(re.match(r'^[A-Z]{4}$',code))
+    t={'small_airport':1,'medium_airport':2,'large_airport':3}[a['type']]
+    out.append([a['name'],code if icao else '',round(la,4),round(lo,4),a['iso_country'],t,1 if MIL.search(a['name']) else 0,rws])
+out.sort(key=lambda x:x[0])
+print(json.dumps(out,separators=(',',':'),ensure_ascii=False))
+print(len(out),'airfields',sum(len(x[7]) for x in out),'runways',file=sys.stderr)
