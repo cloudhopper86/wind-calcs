@@ -1,0 +1,58 @@
+# Runways for airfields that OurAirports lists without runway data.
+# Source: UK Airfield Guide (https://www.ukairfieldguide.net/airfields/<page>), checked 14 Dec 2026.
+# runways: designation:length_m:surface(G grass, H hard, U unknown), separated by ';'
+# check: a short note shown in the tool when the source data conflicts or the match is uncertain; leave blank if none.
+# Only used when OurAirports has no runway for that ident.
+ident,aka,runways,page,check
+GB-0930,Malshanger,04/22:500:G,Malshanger,
+GB-0381,,02/20:400:G,Walkeridge-Farm,
+GB-0943,,15/33:700:G;06/24:385:G;04/22:410:G,Barton-Ashes,Sources conflict: an AAIB report (2010) describes a single 07/25 runway
+GB-0397,Stonefield Park,06/24:411:G,Stonefield-Park,
+GB-0811,,06/24:600:G,South-Longwood-Farm,
+GB-0827,,05/23:990:G,West-Tisted,
+GB-0763,,06/24:750:G,Farley-Farm,
+GB-0802,,03/21:880:G,Roughay-Farm,
+GB-0903,,01/19:430:G,Colthrop-Manor-Farm,
+GB-0750,,09/27:660:G,Bossington,
+GB-0722,,09/27:440:G,Meonstoke,
+GB-0864,,04/22:410:G;08/26:560:G;11/29:570:G,Hatchgate-Farm,
+GB-0506,,05/23:700:G,Englefield,
+GB-0649,,14/32:325:G,Ramsdean,
+GB-0910,,01/19:510:G,Hopkiln-Farm,
+GB-0798,,02/20:690:G,Radley-Farm,
+GB-0652,,08/26:675:G,Pauncefoot-Farm,
+GB-0513,,05/23:560:G,Firs-Farm,Sources conflict: older imagery shows 07/25 620 m
+GB-0806,,11/29:800:G,Bere-Farm,
+GB-1040,,18/36:150:G,Idsworth,Listed as a N/S strip of about 150 m
+GB-0520,,10/28:380:G,Whittles-Farm,
+GB-0839,,09/27:615:G,Bowden-Farm,
+GB-0412,,16/34:500:H;05/23:650:H;13/31:1100:G;17/35:850:G,Membury,Grass runways April to September only
+GB-0942,,15/33:250:G,Homestead-Farm,
+GB-0653,,05/23:600:G,Pitlands-Farm,
+GB-0982,,09/27:480:G,Ginge-Farm,
+GB-1035,,17/35:890:G,Greenhill-Down,
+GB-0778,,07/25:320:G,Hill-Top-Farm,
+GB-0781,,01/19:640:G,Harpsden-Park,
+GB-0447,,08/26:350:G,Manton,
+GB-0356,,08/26:730:G,Chilsfold-Farm,
+GB-0619,,06/24:485:G;14/32:375:U,Stanton-Farm,
+GB-0059,,09/27:1430:G,Steventon,
+GB-0768,,09/27:520:G;17/35:345:G;02/20:310:G,Landmead-Farm,
+GB-0328,,18/36:400:G,Binstead,
+GB-0428,,06/24:610:G,Drayton-St-Leonard,
+GB-1146,,08/26:435:G,Compton-Chamberlayne,Sources conflict: earlier entries give 09/27 and 10/28
+GB-0624,,06/24:400:G,Sparr-Farm,
+GB-0933,,07/25:540:G,Chalk-Pyt-Farm,
+GB-0855,,02/20:550:G,Lotmead-Farm,
+GB-0790,,07/25:490:G,Batchley-Farm,
+GB-0221,,06/24:850:G,Sandhill-Farm,Gliding site
+GB-0679,Marsh Court,18/36:700:G,Marsh-Court,
+GB-0971,,02/20:500:G,Denford-Manor-Farm,
+GB-0418,Frensham,08/26:1000:G,Frensham,
+GB-0779,Hampstead Norreys,04/22:600:G,Hampstead-Norris,Matched by name and area only
+GB-0526,,16/34:830:G;16/34:720:G,NorthMoreton,Two parallel 16/34 strips
+GB-0535,Luxters Farm,10/28:950:G,Luxters-Farm,Usually one way in and the other way out (trees at the west end and a downslope at the east end)
+GB-0275,,09/27:810:G,Lydeway-flying-sites,
+GB-1093,Coate,07/25:570:G,Coate,Matched by name and area only
+GB-0079,Collingbourne Kingston,10/28:530:G,Collingbourne-Kingston,
+GB-0760,Durley,04/22:430:G,Hill-Farm,

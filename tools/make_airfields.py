@@ -6,10 +6,27 @@ Usage:
 
 Run monthly by .github/workflows/refresh-airfields.yml.
 """
-import argparse, collections, csv, datetime, io, json, math, re, sys, urllib.request
+import argparse, collections, csv, datetime, io, json, math, os, re, sys, urllib.request
 
 OA = 'https://raw.githubusercontent.com/davidmegginson/ourairports-data/main/'
 RADIUS_NM = 150
+EXTRA = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'extra_runways.csv')
+
+def load_extra():
+    """Hand-maintained runways (UK Airfield Guide) for airfields OurAirports lists without runway data."""
+    if not os.path.exists(EXTRA): return {}
+    lines = [l for l in open(EXTRA, encoding='utf-8') if l.strip() and not l.startswith('#')]
+    out = {}
+    for r in csv.DictReader(lines):
+        rws = []
+        for part in filter(None, r['runways'].split(';')):
+            des, length, sfc = part.split(':')
+            le, he = des.split('/')
+            h1, _ = hdg(le, ''); h2, _ = hdg(he, '')
+            if h1 is None or h2 is None: sys.exit(f'Bad runway {part!r} for {r["ident"]} in extra_runways.csv')
+            rws.append([le, h1, he, h2, int(length or 0), sfc.strip().upper() or 'U', 1])
+        out[r['ident'].strip()] = {'aka': r['aka'].strip(), 'rws': rws, 'page': r['page'].strip(), 'check': r['check'].strip()}
+    return out
 CMP = {'N':360,'NE':45,'E':90,'SE':135,'S':180,'SW':225,'W':270,'NW':315,'NNE':22.5,'ENE':67.5,'ESE':112.5,'SSE':157.5,'SSW':202.5,'WSW':247.5,'WNW':292.5,'NNW':337.5}
 MIL = re.compile(r'\b(RAF|AAC|RNAS|MOD|Army|Boscombe|Military|Base a[ée]rienne|BA \d)', re.I)
 
@@ -44,6 +61,7 @@ def build(src=None):
         return 2 * math.asin(math.sqrt(math.sin((p2 - p1) / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2)) * 3440.065
     R = collections.defaultdict(list)
     for r in csv.DictReader(io.StringIO(load('runways.csv', src))): R[r['airport_ref']].append(r)
+    extra, used = load_extra(), set()
     out = []
     for a in A.values():
         if a['type'] not in ('small_airport', 'medium_airport', 'large_airport'): continue
@@ -60,10 +78,17 @@ def build(src=None):
             try: L = round(float(r['length_ft']) * 0.3048)
             except ValueError: L = 0
             rws.append([r['le_ident'] or '', h1, r['he_ident'] or '', h2, L, surf(r['surface']), ap1 or ap2])
+        x = extra.get(a['ident']) if not rws else None
+        if x: rws = x['rws']; used.add(a['ident'])
         if not rws: continue
         code = a['icao_code'] or a['gps_code'] or a['ident']
-        out.append([a['name'], code if re.match(r'^[A-Z]{4}$', code) else '', round(la, 4), round(lo, 4), a['iso_country'],
-                    {'small_airport': 1, 'medium_airport': 2, 'large_airport': 3}[a['type']], 1 if MIL.search(a['name']) else 0, rws])
+        name = a['name'] + (f" ({x['aka']})" if x and x['aka'] and x['aka'].lower() not in a['name'].lower() else '')
+        row = [name, code if re.match(r'^[A-Z]{4}$', code) else '', round(la, 4), round(lo, 4), a['iso_country'],
+               {'small_airport': 1, 'medium_airport': 2, 'large_airport': 3}[a['type']], 1 if MIL.search(a['name']) else 0, rws]
+        if x: row += [x['page'], x['check']]
+        out.append(row)
+    for k in sorted(set(extra) - used):
+        print(f'Note: extra_runways.csv entry {k} not used (OurAirports now has runways for it, or it is outside the radius)', file=sys.stderr)
     out.sort(key=lambda x: x[0])
     if len(out) < 100 or not any(x[1] == 'EGHP' for x in out):
         sys.exit(f'Refusing to update: data looks incomplete ({len(out)} airfields)')
